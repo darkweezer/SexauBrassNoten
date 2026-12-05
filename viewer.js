@@ -814,6 +814,13 @@ function go(v, delta) {
   showPage(v);
 }
 
+// Externer Taster (sendet „a“): weiterblättern, nach der letzten Seite zurück auf Seite 1
+function goCyclic(v) {
+  if (!v.pages.length) return;
+  if (v.index + 1 < v.pages.length) go(v, 1);
+  else if (v.index !== 0) go(v, -v.index);
+}
+
 function bindControls(v) {
   const root = v.root;
   const stage = $(".viewer-stage", root);
@@ -845,9 +852,10 @@ function bindControls(v) {
   });
 
   v.onKey = (e) => {
-    if (e.target?.closest?.("input, textarea")) return; // Text wird gerade eingegeben
+    if (e.target?.closest?.("input, textarea, select, [contenteditable]")) return; // Text wird gerade eingegeben
     if (e.key === "Escape" && v.editing) { setEditing(v, false); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && v.editing) { e.preventDefault(); undoMark(v); return; }
+    if (e.key.toLowerCase() === "a" && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) goCyclic(v); return; }
     if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); go(v, 1); }
     else if (["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); go(v, -1); }
     else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && v.zoom <= 1.01) { e.preventDefault(); go(v, e.key === "ArrowDown" ? 1 : -1); }
