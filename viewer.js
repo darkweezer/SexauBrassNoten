@@ -153,7 +153,8 @@ export function closeViewer(fromHistory = false) {
   current = null;
   v.renderTask?.cancel();
   for (const doc of v.docs.values()) doc.destroy?.();
-  window.removeEventListener("keydown", v.onKey);
+  window.removeEventListener("keydown", v.onKey, true);
+  window.removeEventListener("keyup", v.onKeyUp, true);
   window.removeEventListener("resize", v.onResize);
   window.removeEventListener("popstate", v.onPop);
   v.stopBattery?.();
@@ -815,6 +816,14 @@ function go(v, delta) {
 }
 
 // Externer Taster (sendet „a“): weiterblättern, nach der letzten Seite zurück auf Seite 1
+function isTasterKey(e) {
+  if (e.ctrlKey || e.metaKey || e.altKey) return false;
+  const key = e.key ?? "";
+  if (key.toLowerCase() === "a") return true;
+  // Geräte, die keinen Buchstaben mitliefern: Tastencode prüfen
+  return (!key || key === "Unidentified") && (e.code === "KeyA" || e.keyCode === 65);
+}
+
 function goCyclic(v) {
   if (!v.pages.length) return;
   if (v.index + 1 < v.pages.length) go(v, 1);
@@ -855,7 +864,7 @@ function bindControls(v) {
     if (e.target?.closest?.("input, textarea, select, [contenteditable]")) return; // Text wird gerade eingegeben
     if (e.key === "Escape" && v.editing) { setEditing(v, false); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && v.editing) { e.preventDefault(); undoMark(v); return; }
-    if (e.key.toLowerCase() === "a" && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) goCyclic(v); return; }
+    if (isTasterKey(e)) { e.preventDefault(); if (!e.repeat) { v.tasterDown = true; goCyclic(v); } return; }
     if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); go(v, 1); }
     else if (["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); go(v, -1); }
     else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && v.zoom <= 1.01) { e.preventDefault(); go(v, e.key === "ArrowDown" ? 1 : -1); }
@@ -864,7 +873,14 @@ function bindControls(v) {
     else if (e.key === "0") setZoom(v, 1);
     else if (e.key === "Escape") closeViewer();
   };
-  window.addEventListener("keydown", v.onKey);
+  window.addEventListener("keydown", v.onKey, true);
+  // Manche Taster melden nur das Loslassen: dann beim Loslassen weiterblättern
+  v.onKeyUp = (e) => {
+    if (!isTasterKey(e) || e.target?.closest?.("input, textarea, select, [contenteditable]")) return;
+    if (!v.tasterDown) goCyclic(v);
+    v.tasterDown = false;
+  };
+  window.addEventListener("keyup", v.onKeyUp, true);
 
   let resizeTimer;
   v.onResize = () => {
