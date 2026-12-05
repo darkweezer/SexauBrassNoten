@@ -14,7 +14,7 @@ import { createMarks } from "./marks.js";
 import { labelVariants, parseVoice } from "./labels.js";
 import { initPrint, renderPrint } from "./print.js";
 
-const APP_VERSION = "40"; // bei jeder Änderung zusammen mit sw.js und styles.css (--css-version) erhöhen
+const APP_VERSION = "41"; // bei jeder Änderung zusammen mit sw.js und styles.css (--css-version) erhöhen
 const DB_NAME = "notenarchiv";
 const DB_VERSION = 1;
 const STORE_PDFS = "pdfs";      // key: fileId, value: { id, songId, voice, title, blob, savedAt }
@@ -1245,6 +1245,20 @@ async function ensureSignedIn() {
   }
 }
 
+// Tastentest in der Hilfe: zeigt, welche Taste ein Taster oder Fußpedal sendet
+function initKeyTest() {
+  const out = document.getElementById("keytest-out");
+  if (!out) return;
+  const seen = [];
+  const show = (type) => (e) => {
+    seen.unshift(`${type} „${e.key}“ (${e.code || "–"}, ${e.keyCode})`);
+    seen.length = Math.min(seen.length, 4);
+    out.textContent = seen.join(" · ");
+  };
+  window.addEventListener("keydown", show("gedrückt"));
+  window.addEventListener("keyup", show("losgelassen"));
+}
+
 // Versionsanzeige in der Hilfe: zeigt, ob Programm und Gestaltung zusammenpassen
 function showVersion() {
   const css = getComputedStyle(document.documentElement).getPropertyValue("--css-version").replace(/["'\s]/g, "");
@@ -1568,6 +1582,7 @@ async function init() {
   bindEvents();
   initFullscreen();
   initClock();
+  initKeyTest();
   initPrint({ getSongs: () => state.songs, isActive });
   try {
     await loadOfflineIndex();
